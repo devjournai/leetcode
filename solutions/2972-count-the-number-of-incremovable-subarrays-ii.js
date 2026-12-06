@@ -138,7 +138,6 @@ var incremovableSubarrayCount = function (nums) {
   const n = nums.length;
 
   let left = 0;
-
   while (left + 1 < n && nums[left] < nums[left + 1]) {
     left++;
   }
@@ -148,12 +147,12 @@ var incremovableSubarrayCount = function (nums) {
   }
 
   let right = n - 1;
-
   while (right > 0 && nums[right - 1] < nums[right]) {
     right--;
   }
 
-  let answer = left + 2;
+  let answer = left + 2 + (n - right);
+
   let j = right;
   for (let i = 0; i <= left; i++) {
     while (j < n && nums[j] <= nums[i]) {

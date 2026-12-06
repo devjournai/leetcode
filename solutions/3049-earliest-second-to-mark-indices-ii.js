@@ -47,7 +47,7 @@ function getFirstZeroSecondToIndex(nums, changeIndices) {
 }
 
 function canMarkAllIndices(nums, secondToIndex, maxSecond, numsSum) {
-  const minHeap = new MinHeap();
+  const minHeap = new CustomMinHeap();
   let spareMarkCount = 0;
 
   for (let second = maxSecond - 1; second >= 0; second--) {
@@ -72,70 +72,73 @@ function canMarkAllIndices(nums, secondToIndex, maxSecond, numsSum) {
   return decrementAndMarkCost + zeroAndMarkCost <= maxSecond;
 }
 
-function MinHeap() {
-  this.values = [];
+class CustomMinHeap {
+  constructor() {
+    this.values = [];
+  }
+
+  size() {
+    return this.values.length;
+  }
+
+  sum() {
+    return this.values.reduce((runningSum, value) => runningSum + value, 0);
+  }
+
+  push(value) {
+    this.values.push(value);
+    this.siftUp(this.values.length - 1);
+  }
+
+  pop() {
+    const smallestValue = this.values[0];
+    const lastValue = this.values.pop();
+    if (this.values.length > 0) {
+      this.values[0] = lastValue;
+      this.siftDown(0);
+    }
+    return smallestValue;
+  }
+
+  siftUp(index) {
+    while (index > 0) {
+      const parentIndex = Math.floor((index - 1) / 2);
+      if (this.values[parentIndex] <= this.values[index]) {
+        break;
+      }
+      const temporaryValue = this.values[parentIndex];
+      this.values[parentIndex] = this.values[index];
+      this.values[index] = temporaryValue;
+      index = parentIndex;
+    }
+  }
+
+  siftDown(index) {
+    const heapSize = this.values.length;
+    while (true) {
+      let smallestIndex = index;
+      const leftChildIndex = 2 * index + 1;
+      const rightChildIndex = 2 * index + 2;
+
+      if (
+        leftChildIndex < heapSize &&
+        this.values[leftChildIndex] < this.values[smallestIndex]
+      ) {
+        smallestIndex = leftChildIndex;
+      }
+      if (
+        rightChildIndex < heapSize &&
+        this.values[rightChildIndex] < this.values[smallestIndex]
+      ) {
+        smallestIndex = rightChildIndex;
+      }
+      if (smallestIndex === index) {
+        break;
+      }
+      const temporaryValue = this.values[index];
+      this.values[index] = this.values[smallestIndex];
+      this.values[smallestIndex] = temporaryValue;
+      index = smallestIndex;
+    }
+  }
 }
-
-MinHeap.prototype.size = function () {
-  return this.values.length;
-};
-
-MinHeap.prototype.sum = function () {
-  return this.values.reduce((runningSum, value) => runningSum + value, 0);
-};
-
-MinHeap.prototype.push = function (value) {
-  this.values.push(value);
-  this.siftUp(this.values.length - 1);
-};
-
-MinHeap.prototype.pop = function () {
-  const smallestValue = this.values[0];
-  const lastValue = this.values.pop();
-  if (this.values.length > 0) {
-    this.values[0] = lastValue;
-    this.siftDown(0);
-  }
-  return smallestValue;
-};
-
-MinHeap.prototype.siftUp = function (index) {
-  while (index > 0) {
-    const parentIndex = Math.floor((index - 1) / 2);
-    if (this.values[parentIndex] <= this.values[index]) {
-      break;
-    }
-    const temporaryValue = this.values[parentIndex];
-    this.values[parentIndex] = this.values[index];
-    this.values[index] = temporaryValue;
-    index = parentIndex;
-  }
-};
-
-MinHeap.prototype.siftDown = function (index) {
-  const heapSize = this.values.length;
-  while (true) {
-    let smallestIndex = index;
-    const leftChildIndex = 2 * index + 1;
-    const rightChildIndex = 2 * index + 2;
-    if (
-      leftChildIndex < heapSize &&
-      this.values[leftChildIndex] < this.values[smallestIndex]
-    ) {
-      smallestIndex = leftChildIndex;
-    }
-    if (
-      rightChildIndex < heapSize &&
-      this.values[rightChildIndex] < this.values[smallestIndex]
-    ) {
-      smallestIndex = rightChildIndex;
-    }
-    if (smallestIndex === index) {
-      break;
-    }
-    const temporaryValue = this.values[index];
-    this.values[index] = this.values[smallestIndex];
-    this.values[smallestIndex] = temporaryValue;
-    index = smallestIndex;
-  }
-};

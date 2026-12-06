@@ -59,7 +59,7 @@ var nodesBetweenCriticalPoints = function (head) {
       } else {
         minCalculatedDifference = Math.min(
           minCalculatedDifference,
-          nodePositionCounter - lastCriticalFoundIndex
+          nodePositionCounter - lastCriticalFoundIndex,
         );
       }
       lastCriticalFoundIndex = nodePositionCounter;

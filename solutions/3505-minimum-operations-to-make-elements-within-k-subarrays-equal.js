@@ -7,95 +7,119 @@
  * Space Complexity: O(N * K)
  */
 var minOperations = function (nums, x, k) {
-  const INF = Number.MAX_SAFE_INTEGER / 2;
+  const n = nums.length;
+  const sorted = [...new Set(nums)].sort((a, b) => a - b);
+  const m = sorted.length;
 
-  const insertSorted = (arr, value) => {
-    let left = 0;
-    let right = arr.length;
-    while (left < right) {
-      const mid = Math.floor((left + right) / 2);
-      if (arr[mid] < value) left = mid + 1;
-      else right = mid;
+  const rank = new Map();
+
+  for (let i = 0; i < m; i++) {
+    rank.set(sorted[i], i + 1);
+  }
+
+  const countTree = new Int32Array(m + 1);
+  const sumTree = new Float64Array(m + 1);
+
+  const update = (index, countDelta, sumDelta) => {
+    while (index <= m) {
+      countTree[index] += countDelta;
+      sumTree[index] += sumDelta;
+      index += index & -index;
     }
-    arr.splice(left, 0, value);
   };
 
-  const eraseSorted = (arr, value) => {
-    let left = 0;
-    let right = arr.length;
-    while (left < right) {
-      const mid = Math.floor((left + right) / 2);
-      if (arr[mid] < value) left = mid + 1;
-      else right = mid;
+  const query = (index) => {
+    let count = 0;
+    let sum = 0;
+
+    while (index > 0) {
+      count += countTree[index];
+      sum += sumTree[index];
+      index -= index & -index;
     }
-    arr.splice(left, 1);
+
+    return [count, sum];
   };
 
-  const getMinOps = () => {
-    const minOps = [];
-    const lower = [];
-    const upper = [];
-    let lowerSum = 0;
-    let upperSum = 0;
+  let maxBit = 1;
 
-    for (let i = 0; i < nums.length; i++) {
-      if (!lower.length || nums[i] <= lower[lower.length - 1]) {
-        insertSorted(lower, nums[i]);
-        lowerSum += nums[i];
-      } else {
-        insertSorted(upper, nums[i]);
-        upperSum += nums[i];
-      }
+  while (maxBit * 2 <= m) {
+    maxBit *= 2;
+  }
 
-      if (i >= x) {
-        const outNum = nums[i - x];
-        if (lower.includes(outNum)) {
-          eraseSorted(lower, outNum);
-          lowerSum -= outNum;
-        } else {
-          eraseSorted(upper, outNum);
-          upperSum -= outNum;
-        }
-      }
+  const findKth = (target) => {
+    let index = 0;
 
-      if (lower.length < upper.length) {
-        const val = upper.shift();
-        insertSorted(lower, val);
-        upperSum -= val;
-        lowerSum += val;
-      } else if (lower.length - upper.length > 1) {
-        const val = lower.pop();
-        insertSorted(upper, val);
-        lowerSum -= val;
-        upperSum += val;
-      }
+    for (let bit = maxBit; bit > 0; bit >>= 1) {
+      const next = index + bit;
 
-      if (i >= x - 1) {
-        const median = lower[lower.length - 1];
-        const ops =
-          median * lower.length - lowerSum + (upperSum - median * upper.length);
-        minOps.push(ops);
+      if (next <= m && countTree[next] < target) {
+        index = next;
+        target -= countTree[next];
       }
     }
 
-    return minOps;
+    return index + 1;
   };
 
-  const minOps = getMinOps();
-  const memo = Array.from({ length: nums.length + 1 }, () =>
-    new Array(k + 1).fill(-1)
-  );
+  const windowCount = n - x + 1;
+  const costs = new Float64Array(windowCount);
 
-  const dfs = (i, remaining) => {
-    if (remaining === 0) return 0;
-    if (i === nums.length) return INF;
-    if (memo[i][remaining] !== -1) return memo[i][remaining];
-    const skip = dfs(i + 1, remaining);
-    const pick =
-      i + x <= nums.length ? minOps[i] + dfs(i + x, remaining - 1) : INF;
-    memo[i][remaining] = Math.min(skip, pick);
-    return memo[i][remaining];
-  };
+  const medianPosition = Math.ceil(x / 2);
 
-  return dfs(0, k);
+  let windowSum = 0;
+
+  for (let i = 0; i < n; i++) {
+    const value = nums[i];
+    const index = rank.get(value);
+
+    update(index, 1, value);
+    windowSum += value;
+    if (i >= x) {
+      const outgoing = nums[i - x];
+      const outgoingIndex = rank.get(outgoing);
+
+      update(outgoingIndex, -1, -outgoing);
+      windowSum -= outgoing;
+    }
+
+    if (i >= x - 1) {
+      const medianIndex = findKth(medianPosition);
+      const median = sorted[medianIndex - 1];
+      const [leftCount, leftSum] = query(medianIndex);
+      const rightCount = x - leftCount;
+      const rightSum = windowSum - leftSum;
+
+      const cost =
+        median * leftCount - leftSum + rightSum - median * rightCount;
+
+      costs[i - x + 1] = cost;
+    }
+  }
+
+  const width = k + 1;
+
+  const dp = new Float64Array((n + 1) * width);
+  dp.fill(Infinity);
+
+  for (let j = 0; j <= n; j++) {
+    dp[j * width] = 0;
+  }
+
+  for (let j = 1; j <= n; j++) {
+    const currentBase = j * width;
+    const previousBase = (j - 1) * width;
+    const maxSelected = Math.min(k, Math.floor(j / x));
+
+    for (let t = 1; t <= maxSelected; t++) {
+      const skip = dp[previousBase + t];
+      const start = j - x;
+
+      const pick = dp[start * width + (t - 1)] + costs[start];
+
+      dp[currentBase + t] = Math.min(skip, pick);
+    }
+  }
+
+  return dp[n * width + k];
 };

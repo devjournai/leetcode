@@ -7,54 +7,29 @@
  * Space Complexity: O(n * k)
  */
 var maximumStrength = function (nums, k) {
-  const arrayLength = nums.length;
-  const NEGATIVE_INFINITY = Number.MIN_SAFE_INTEGER / 2;
-  const memoizedStrength = Array.from({ length: arrayLength }, () =>
-    Array.from({ length: k + 1 }, () => [undefined, undefined])
-  );
+  const MIN_INF = -Infinity;
+  let dp = new Array(k + 1).fill(MIN_INF);
+  let curr = new Array(k + 1).fill(MIN_INF);
 
-  const computeStrength = (elementIndex, remainingSubarrays, isFreshStart) => {
-    if (arrayLength - elementIndex < remainingSubarrays) {
-      return NEGATIVE_INFINITY;
+  dp[0] = 0;
+  curr[0] = 0;
+
+  for (let i = 0; i < nums.length; i++) {
+    const x = nums[i];
+    const maxJ = Math.min(i + 1, k);
+    for (let j = maxJ; j >= 1; j--) {
+      const sign = j % 2 === 1 ? 1 : -1;
+      const weight = k - j + 1;
+      const gain = x * sign * weight;
+      const maxPrev = Math.max(curr[j], dp[j - 1]);
+
+      if (maxPrev !== MIN_INF) {
+        curr[j] = maxPrev + gain;
+      }
+
+      dp[j] = Math.max(dp[j], curr[j]);
     }
-    if (remainingSubarrays === 0) {
-      return 0;
-    }
-    if (elementIndex === arrayLength) {
-      return remainingSubarrays === 0 ? 0 : NEGATIVE_INFINITY;
-    }
+  }
 
-    const freshFlag = isFreshStart ? 1 : 0;
-    if (
-      memoizedStrength[elementIndex][remainingSubarrays][freshFlag] !==
-      undefined
-    ) {
-      return memoizedStrength[elementIndex][remainingSubarrays][freshFlag];
-    }
-
-    const skipStrength = isFreshStart
-      ? computeStrength(elementIndex + 1, remainingSubarrays, true)
-      : NEGATIVE_INFINITY;
-    const currentGain =
-      (remainingSubarrays % 2 === 0 ? -1 : 1) *
-      nums[elementIndex] *
-      remainingSubarrays;
-    const includeAndContinue =
-      computeStrength(elementIndex + 1, remainingSubarrays, false) +
-      currentGain;
-    const includeAndFreshStart =
-      computeStrength(elementIndex + 1, remainingSubarrays - 1, true) +
-      currentGain;
-
-    const bestStrength = Math.max(
-      skipStrength,
-      includeAndContinue,
-      includeAndFreshStart
-    );
-    memoizedStrength[elementIndex][remainingSubarrays][freshFlag] =
-      bestStrength;
-    return bestStrength;
-  };
-
-  return computeStrength(0, k, true);
+  return dp[k];
 };

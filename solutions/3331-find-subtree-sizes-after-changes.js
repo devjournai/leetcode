@@ -9,39 +9,58 @@
 
 var findSubtreeSizes = function (parent, s) {
   const n = parent.length;
-  const sizes = Array(n).fill(0);
-  const newParent = parent.slice();
   const tree = Array.from({ length: n }, () => []);
 
-  for (let node = 1; node < n; node++) {
-    const closest = findClosestSameLetterAncestor(node, parent, s);
-    if (closest !== -1) {
-      newParent[node] = closest;
+  for (let i = 1; i < n; i++) {
+    tree[parent[i]].push(i);
+  }
+
+  const newParent = parent.slice();
+  const lastSeen = new Map();
+
+  function updateParents(node) {
+    const char = s[node];
+
+    if (lastSeen.has(char)) {
+      newParent[node] = lastSeen.get(char);
+    }
+
+    const previous = lastSeen.get(char);
+    lastSeen.set(char, node);
+
+    for (const child of tree[node]) {
+      updateParents(child);
+    }
+
+    if (previous === undefined) {
+      lastSeen.delete(char);
+    } else {
+      lastSeen.set(char, previous);
     }
   }
 
-  for (let node = 1; node < n; node++) {
-    tree[newParent[node]].push(node);
+  updateParents(0);
+
+  const newTree = Array.from({ length: n }, () => []);
+
+  for (let i = 1; i < n; i++) {
+    newTree[newParent[i]].push(i);
   }
 
-  fillSubtreeSizes(tree, 0, sizes);
+  const sizes = Array(n).fill(0);
+
+  function dfs(node) {
+    let size = 1;
+
+    for (const child of newTree[node]) {
+      size += dfs(child);
+    }
+
+    sizes[node] = size;
+    return size;
+  }
+
+  dfs(0);
+
   return sizes;
 };
-
-function findClosestSameLetterAncestor(node, parent, s) {
-  for (let current = parent[node]; current !== -1; current = parent[current]) {
-    if (s[current] === s[node]) {
-      return current;
-    }
-  }
-  return -1;
-}
-
-function fillSubtreeSizes(tree, node, sizes) {
-  let size = 1;
-  for (const child of tree[node]) {
-    size += fillSubtreeSizes(tree, child, sizes);
-  }
-  sizes[node] = size;
-  return size;
-}
