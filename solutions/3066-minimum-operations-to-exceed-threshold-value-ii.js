@@ -37,11 +37,13 @@ var minOperations = function (nums, k) {
 
   while (
     minPriorityQueueInstance.size() >= 2 &&
-    minPriorityQueueInstance.front().element < k
+    minPriorityQueueInstance.front() < k
   ) {
-    const firstSmallestNumber = minPriorityQueueInstance.dequeue().element;
-    const secondSmallestNumber = minPriorityQueueInstance.dequeue().element;
+    const firstSmallestNumber = minPriorityQueueInstance.dequeue();
+    const secondSmallestNumber = minPriorityQueueInstance.dequeue();
+
     const newCombinedValue = firstSmallestNumber * 2 + secondSmallestNumber;
+
     minPriorityQueueInstance.enqueue(newCombinedValue);
     operationTracker++;
   }

@@ -6,7 +6,7 @@
  * Time Complexity: O(N * d(N) * K)
  * Space Complexity: O(N)
  */
-var sumSortable = function (nums) {
+var sortableIntegers = function (nums) {
   const n = nums.length;
   const target = nums.slice().sort((a, b) => a - b);
   const isSorted = nums.every((v, i) => v === target[i]);

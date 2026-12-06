@@ -7,83 +7,146 @@
  * Space Complexity: O(N * K)
  */
 var resultArray = function (nums, k, queries) {
-  class Node {
-    constructor() {
-      this.remain = new Array(k).fill(0);
-      this.prod = 1;
+  const n = nums.length;
+  let M = 1;
+  while (M < n) M <<= 1;
+
+  const treeProd = new Int32Array(2 * M);
+  const treeRemain = new Int32Array(2 * M * k);
+
+  for (let i = 0; i < n; i++) {
+    const val = ((nums[i] % k) + k) % k;
+    const leaf = M + i;
+    treeProd[leaf] = val;
+    treeRemain[leaf * k + val] = 1;
+  }
+
+  for (let i = n; i < M; i++) {
+    treeProd[M + i] = 1;
+  }
+
+  for (let pos = M - 1; pos >= 1; pos--) {
+    const L = pos << 1;
+    const R = (pos << 1) | 1;
+    const leftProd = treeProd[L];
+    treeProd[pos] = (leftProd * treeProd[R]) % k;
+
+    const pIdx = pos * k;
+    const lIdx = L * k;
+    const rIdx = R * k;
+
+    for (let j = 0; j < k; j++) {
+      treeRemain[pIdx + j] = treeRemain[lIdx + j];
+    }
+    for (let j = 0; j < k; j++) {
+      const target = (j * leftProd) % k;
+      treeRemain[pIdx + target] += treeRemain[rIdx + j];
     }
   }
 
-  class SegmentTree {
-    constructor(values, mod) {
-      this.n = values.length;
-      this.k = mod;
-      this.tree = Array.from({ length: 4 * this.n }, () => new Node());
-      this.build(values, 0, 0, this.n - 1);
-    }
-    merge(left, right) {
-      const node = new Node();
-      node.prod = (left.prod * right.prod) % this.k;
-      for (let i = 0; i < this.k; i++) node.remain[i] = left.remain[i];
-      for (let i = 0; i < this.k; i++) {
-        node.remain[(i * left.prod) % this.k] += right.remain[i];
+  // Iterative update with zero allocations
+  function update(index, val) {
+    let pos = M + index;
+    const pIdx = pos * k;
+    for (let j = 0; j < k; j++) treeRemain[pIdx + j] = 0;
+    treeRemain[pIdx + val] = 1;
+    treeProd[pos] = val;
+
+    pos >>= 1;
+    while (pos > 0) {
+      const L = pos << 1;
+      const R = (pos << 1) | 1;
+      const leftProd = treeProd[L];
+      treeProd[pos] = (leftProd * treeProd[R]) % k;
+
+      const pIndex = pos * k;
+      const lIndex = L * k;
+      const rIndex = R * k;
+
+      for (let j = 0; j < k; j++) {
+        treeRemain[pIndex + j] = treeRemain[lIndex + j];
       }
-      return node;
-    }
-    build(values, cur, left, right) {
-      if (left === right) {
-        this.tree[cur].remain[values[left]] = 1;
-        this.tree[cur].prod = values[left];
-        return;
+      for (let j = 0; j < k; j++) {
+        const target = (j * leftProd) % k;
+        treeRemain[pIndex + target] += treeRemain[rIndex + j];
       }
-      const mid = Math.floor((left + right) / 2);
-      this.build(values, 2 * cur + 1, left, mid);
-      this.build(values, 2 * cur + 2, mid + 1, right);
-      this.tree[cur] = this.merge(
-        this.tree[2 * cur + 1],
-        this.tree[2 * cur + 2]
-      );
-    }
-    update(i, val) {
-      const rec = (treeIndex, lo, hi) => {
-        if (lo === hi) {
-          for (let j = 0; j < this.k; j++) this.tree[treeIndex].remain[j] = 0;
-          this.tree[treeIndex].remain[val] = 1;
-          this.tree[treeIndex].prod = val;
-          return;
-        }
-        const mid = Math.floor((lo + hi) / 2);
-        if (i <= mid) rec(2 * treeIndex + 1, lo, mid);
-        else rec(2 * treeIndex + 2, mid + 1, hi);
-        this.tree[treeIndex] = this.merge(
-          this.tree[2 * treeIndex + 1],
-          this.tree[2 * treeIndex + 2]
-        );
-      };
-      rec(0, 0, this.n - 1);
-    }
-    query(i, j) {
-      const rec = (treeIndex, lo, hi) => {
-        if (i <= lo && hi <= j) return this.tree[treeIndex];
-        if (j < lo || hi < i) return new Node();
-        const mid = Math.floor((lo + hi) / 2);
-        return this.merge(
-          rec(2 * treeIndex + 1, lo, mid),
-          rec(2 * treeIndex + 2, mid + 1, hi)
-        );
-      };
-      return rec(0, 0, this.n - 1);
+      pos >>= 1;
     }
   }
 
-  const mods = nums.map((num) => num % k);
-  for (const query of queries) query[1] %= k;
-  const n = mods.length;
-  const answer = [];
-  const tree = new SegmentTree(mods, k);
-  for (const [index, value, start, x] of queries) {
-    tree.update(index, value);
-    answer.push(tree.query(start, n - 1).remain[x]);
+  const leftNodes = new Int32Array(64);
+  const rightNodes = new Int32Array(64);
+  const tempRemain = new Int32Array(k);
+  const nextRemain = new Int32Array(k);
+
+  function query(start, end, x) {
+    let l = M + start;
+    let r = M + end;
+    let leftLen = 0,
+      rightLen = 0;
+
+    while (l <= r) {
+      if ((l & 1) === 1) {
+        leftNodes[leftLen++] = l;
+        l++;
+      }
+      if ((r & 1) === 0) {
+        rightNodes[rightLen++] = r;
+        r--;
+      }
+      l >>= 1;
+      r >>= 1;
+    }
+
+    let firstNode = leftLen > 0 ? leftNodes[0] : rightNodes[--rightLen];
+    let currProd = treeProd[firstNode];
+    let offset = firstNode * k;
+    for (let j = 0; j < k; j++) {
+      tempRemain[j] = treeRemain[offset + j];
+    }
+
+    let startIdx = firstNode === leftNodes[0] ? 1 : 0;
+
+    for (let i = startIdx; i < leftLen; i++) {
+      const nodeIdx = leftNodes[i];
+      const nodeProd = treeProd[nodeIdx];
+      const nodeOffset = nodeIdx * k;
+
+      for (let j = 0; j < k; j++) nextRemain[j] = tempRemain[j];
+      for (let j = 0; j < k; j++) {
+        const target = (j * currProd) % k;
+        nextRemain[target] += treeRemain[nodeOffset + j];
+      }
+      currProd = (currProd * nodeProd) % k;
+      for (let j = 0; j < k; j++) tempRemain[j] = nextRemain[j];
+    }
+
+    for (let i = rightLen - 1; i >= 0; i--) {
+      const nodeIdx = rightNodes[i];
+      const nodeProd = treeProd[nodeIdx];
+      const nodeOffset = nodeIdx * k;
+
+      for (let j = 0; j < k; j++) nextRemain[j] = tempRemain[j];
+      for (let j = 0; j < k; j++) {
+        const target = (j * currProd) % k;
+        nextRemain[target] += treeRemain[nodeOffset + j];
+      }
+      currProd = (currProd * nodeProd) % k;
+      for (let j = 0; j < k; j++) tempRemain[j] = nextRemain[j];
+    }
+
+    return tempRemain[x];
+  }
+
+  const qLen = queries.length;
+  const answer = new Array(qLen);
+
+  for (let i = 0; i < qLen; i++) {
+    const [index, value, start, x] = queries[i];
+    const val = ((value % k) + k) % k;
+    const targetX = ((x % k) + k) % k;
+    update(index, val);
+    answer[i] = query(start, n - 1, targetX);
   }
   return answer;
 };

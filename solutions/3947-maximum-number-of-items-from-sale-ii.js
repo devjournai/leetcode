@@ -6,34 +6,48 @@
  * Time Complexity: O(N^2 + N B / minPrice)
  * Space Complexity: O(N)
  */
-var maxItems = function (items, budget) {
+var maximumSaleItems = function (items, budget) {
   const n = items.length;
-  const factors = items.map((x) => x[0]);
-  const price = items.map((x) => x[1]);
-  const frees = Array(n).fill(0);
-  for (let i = 0; i < n; i++) {
-    for (let j = 0; j < n; j++)
-      if (i !== j && factors[j] % factors[i] === 0) frees[i]++;
+  const freq = new Int32Array(n + 1);
+  const multiples = new Int32Array(n + 1);
+
+  let minPrice = Infinity;
+
+  for (const [factor, price] of items) {
+    freq[factor]++;
+    minPrice = Math.min(minPrice, price);
   }
-  let ans = 0;
-  const dfs = (i, left, boughtMask, purchased, freeGain) => {
-    if (i === n) {
-      ans = Math.max(ans, purchased + freeGain);
-      return;
+
+  for (let i = 1; i <= n; i++) {
+    for (let j = i; j <= n; j += i) {
+      multiples[i] += freq[j];
     }
-    dfs(i + 1, left, boughtMask, purchased, freeGain);
-    const maxBuy = Math.floor(left / price[i]);
-    if (maxBuy <= 0) return;
-    for (let x = 1; x <= maxBuy && x <= 40; x++) {
-      dfs(
-        i + 1,
-        left - x * price[i],
-        boughtMask | (1 << i),
-        purchased + x,
-        freeGain + frees[i]
-      );
+  }
+
+  const offers = [];
+
+  for (const [factor, price] of items) {
+    const count = multiples[factor] - 1;
+
+    if (count > 0 && price < 2 * minPrice) {
+      offers.push([price, count]);
     }
-  };
-  dfs(0, budget, 0, 0, 0);
+  }
+
+  offers.sort((a, b) => a[0] - b[0]);
+
+  let ans = Math.floor(budget / minPrice);
+  let purchased = 0;
+  let remaining = budget;
+
+  for (const [price, count] of offers) {
+    const take = Math.min(count, Math.floor(remaining / price));
+
+    purchased += 2 * take;
+    remaining -= take * price;
+
+    ans = Math.max(ans, purchased + Math.floor(remaining / minPrice));
+  }
+
   return ans;
 };

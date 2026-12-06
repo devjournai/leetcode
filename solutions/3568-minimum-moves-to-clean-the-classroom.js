@@ -9,10 +9,10 @@
 var minMoves = function (classroom, energy) {
   const m = classroom.length;
   const n = classroom[0].length;
-  const litterId = Array.from({ length: m }, () => Array(n).fill(0));
-  let startR = 0;
-  let startC = 0;
-  let litterCount = 0;
+  const litterId = Array.from({ length: m }, () => new Int8Array(n).fill(-1));
+  let startR = 0,
+    startC = 0,
+    litterCount = 0;
 
   for (let i = 0; i < m; i++) {
     for (let j = 0; j < n; j++) {
@@ -21,54 +21,82 @@ var minMoves = function (classroom, energy) {
         startR = i;
         startC = j;
       } else if (cell === "L") {
-        litterId[i][j] = litterCount;
-        litterCount++;
+        litterId[i][j] = litterCount++;
       }
     }
   }
 
-  if (litterCount === 0) {
-    return 0;
-  }
+  if (litterCount === 0) return 0;
 
   const fullMask = (1 << litterCount) - 1;
-  const visited = Array.from({ length: m }, () =>
-    Array.from({ length: n }, () =>
-      Array.from({ length: energy + 1 }, () =>
-        Array(1 << litterCount).fill(false)
-      )
-    )
-  );
+  const energyPlus1 = energy + 1;
+  const totalStates = m * n * energyPlus1 * (1 << litterCount);
 
-  const queue = [[startR, startC, energy, fullMask]];
-  visited[startR][startC][energy][fullMask] = true;
-  const dirs = [-1, 0, 1, 0, -1];
+  const visited = new Uint8Array(totalStates);
+  const queue = new Int32Array(totalStates);
+  let head = 0,
+    tail = 0;
+
+  const getVisIndex = (r, c, e, msk) => {
+    return (((r * n + c) * energyPlus1 + e) << litterCount) | msk;
+  };
+
+  const packState = (r, c, e, msk) => {
+    return (r << 21) | (c << 16) | (e << 10) | msk;
+  };
+
+  const startVisIdx = getVisIndex(startR, startC, energy, fullMask);
+  visited[startVisIdx] = 1;
+  queue[tail++] = packState(startR, startC, energy, fullMask);
+
   let moves = 0;
+  const dr = [-1, 1, 0, 0];
+  const dc = [0, 0, -1, 1];
 
-  while (queue.length) {
-    const size = queue.length;
-    for (let s = 0; s < size; s++) {
-      const [i, j, curEnergy, mask] = queue.shift();
-      if (mask === 0) {
-        return moves;
-      }
-      if (curEnergy <= 0) {
-        continue;
-      }
+  while (head < tail) {
+    const levelSize = tail - head;
+    for (let s = 0; s < levelSize; s++) {
+      const state = queue[head++];
+      const mask = state & 1023;
+      const curEnergy = (state >> 10) & 63;
+      const c = (state >> 16) & 31;
+      const r = (state >> 21) & 31;
+
+      if (curEnergy <= 0) continue;
+
       for (let k = 0; k < 4; k++) {
-        const x = i + dirs[k];
-        const y = j + dirs[k + 1];
-        if (x < 0 || x >= m || y < 0 || y >= n || classroom[x][y] === "X") {
+        const nr = r + dr[k];
+        const nc = c + dc[k];
+
+        if (
+          nr < 0 ||
+          nr >= m ||
+          nc < 0 ||
+          nc >= n ||
+          classroom[nr][nc] === "X"
+        ) {
           continue;
         }
-        const nextEnergy = classroom[x][y] === "R" ? energy : curEnergy - 1;
+
+        const cellChar = classroom[nr][nc];
+        const nextEnergy = cellChar === "R" ? energy : curEnergy - 1;
         let nextMask = mask;
-        if (classroom[x][y] === "L") {
-          nextMask &= ~(1 << litterId[x][y]);
+
+        if (cellChar === "L") {
+          const lId = litterId[nr][nc];
+          if (lId !== -1) {
+            nextMask &= ~(1 << lId);
+          }
         }
-        if (!visited[x][y][nextEnergy][nextMask]) {
-          visited[x][y][nextEnergy][nextMask] = true;
-          queue.push([x, y, nextEnergy, nextMask]);
+
+        if (nextMask === 0) {
+          return moves + 1;
+        }
+
+        const visIdx = getVisIndex(nr, nc, nextEnergy, nextMask);
+        if (visited[visIdx] === 0) {
+          visited[visIdx] = 1;
+          queue[tail++] = packState(nr, nc, nextEnergy, nextMask);
         }
       }
     }

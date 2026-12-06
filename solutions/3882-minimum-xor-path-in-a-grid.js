@@ -6,11 +6,11 @@
  * Time Complexity: O(M N * 1024)
  * Space Complexity: O(M N * 1024)
  */
-var minXorPath = function (grid) {
+var minCost = function (grid) {
   const m = grid.length;
   const n = grid[0].length;
   const dp = Array.from({ length: m }, () =>
-    Array.from({ length: n }, () => new Uint8Array(1024))
+    Array.from({ length: n }, () => new Uint8Array(1024)),
   );
   dp[0][0][grid[0][0]] = 1;
   for (let i = 0; i < m; i++) {

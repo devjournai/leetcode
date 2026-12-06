@@ -11,51 +11,50 @@
  */
 var sumOfPowers = function (nums, k) {
   const MODULO = 1000000007;
-  const sortedValues = nums.slice().sort((valueA, valueB) => valueA - valueB);
-  const valueCount = sortedValues.length;
-  const memoizedPowerSums = new Map();
+  nums.sort((a, b) => a - b);
+  const n = nums.length;
 
-  const computePowerSum = (
-    currentIndex,
-    remainingToPick,
-    lastPickedIndex,
-    minimumDifference
-  ) => {
-    if (remainingToPick === 0) {
-      return minimumDifference;
+  const diffSet = new Set();
+  for (let i = 0; i < n; i++) {
+    for (let j = i + 1; j < n; j++) {
+      diffSet.add(nums[j] - nums[i]);
     }
-    if (currentIndex === valueCount) {
-      return 0;
-    }
-
-    const memoKey = `${currentIndex}|${remainingToPick}|${lastPickedIndex}|${minimumDifference}`;
-    if (memoizedPowerSums.has(memoKey)) {
-      return memoizedPowerSums.get(memoKey);
+  }
+  const uniqueDiffs = Array.from(diffSet).sort((a, b) => a - b);
+  const dp = Array.from({ length: k + 1 }, () => new Int32Array(n));
+  const getSubsequencesWithDiffAtLeast = (d) => {
+    for (let i = 0; i < n; i++) {
+      dp[1][i] = 1;
     }
 
-    const updatedMinimumDifference =
-      lastPickedIndex === -1
-        ? minimumDifference
-        : Math.min(
-            minimumDifference,
-            sortedValues[currentIndex] - sortedValues[lastPickedIndex]
-          );
-    const pickCurrent = computePowerSum(
-      currentIndex + 1,
-      remainingToPick - 1,
-      currentIndex,
-      updatedMinimumDifference
-    );
-    const skipCurrent = computePowerSum(
-      currentIndex + 1,
-      remainingToPick,
-      lastPickedIndex,
-      minimumDifference
-    );
-    const combined = (pickCurrent + skipCurrent) % MODULO;
-    memoizedPowerSums.set(memoKey, combined);
-    return combined;
+    for (let c = 2; c <= k; c++) {
+      let sumPrev = 0;
+      let j = 0;
+      for (let i = 0; i < n; i++) {
+        while (j < i && nums[i] - nums[j] >= d) {
+          sumPrev = (sumPrev + dp[c - 1][j]) % MODULO;
+          j++;
+        }
+        dp[c][i] = sumPrev;
+      }
+    }
+
+    let total = 0;
+    for (let i = 0; i < n; i++) {
+      total = (total + dp[k][i]) % MODULO;
+    }
+    return total;
   };
 
-  return computePowerSum(0, k, -1, Number.POSITIVE_INFINITY);
+  let answer = 0;
+  for (let m = 0; m < uniqueDiffs.length; m++) {
+    const d = uniqueDiffs[m];
+    const prevD = m === 0 ? 0 : uniqueDiffs[m - 1];
+    const ways = getSubsequencesWithDiffAtLeast(d);
+    const diffContribution =
+      (BigInt(d - prevD) * BigInt(ways)) % BigInt(MODULO);
+    answer = Number((BigInt(answer) + diffContribution) % BigInt(MODULO));
+  }
+
+  return answer;
 };
